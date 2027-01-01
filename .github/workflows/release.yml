@@ -1,0 +1,51 @@
+name: Release
+
+# On a version tag vX.Y.Z, the manifest's version: builds the three binaries with the SDK's build tool and attaches
+# one archive of the plugin folder, yahoo/ with manifest.json and bin/, to the release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: The tag is the manifest's version
+        run: |
+          want="v$(jq -r .version manifest.json)"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then echo "the tag is $GITHUB_REF_NAME, the manifest says $want"; exit 1; fi
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go tool grodt-plugin build .
+      - name: Archive the plugin folder
+        run: |
+          mkdir -p dist/yahoo
+          cp -r manifest.json bin dist/yahoo/
+          tar -C dist -czf "yahoo-$GITHUB_REF_NAME.tar.gz" yahoo
+      - name: Take the release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## $version" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no section ## $version" >&2
+            exit 1
+          fi
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "yahoo-$GITHUB_REF_NAME.tar.gz" --title "$GITHUB_REF_NAME" --notes-file notes.md

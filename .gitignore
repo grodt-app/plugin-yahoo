@@ -1,0 +1,5 @@
+/bin/
+# The local workspace that points at the SDK's folder until it is tagged (README).
+go.work
+go.work.sum
+/plugin-yahoo

@@ -1,0 +1,14 @@
+{
+  "id": "yahoo",
+  "name": "Yahoo Finance",
+  "version": "1.0.0",
+  "description": "Equity search and daily prices from Yahoo Finance, without a key.",
+  "apiVersion": 2,
+  "minGrodtVersion": "1.0.0",
+  "providers": {
+    "yahoo": { "perMinute": 30, "perDay": 2000 }
+  },
+  "marketDataProviders": {
+    "yahoo": { "name": "Yahoo Finance" }
+  }
+}
